@@ -32,6 +32,10 @@ jobs:
 
       - name: Setup Pages
         id: pages
+        # Pages configuration is only needed for deployment. Skipping it on
+        # pull requests lets build and conformance checks run in repositories
+        # (including this template) where Pages is not enabled.
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
         uses: actions/configure-pages@v5
 
       - name: Setup Node
