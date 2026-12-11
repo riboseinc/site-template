@@ -1,0 +1,3 @@
+{
+  "extends": ["github>riboseinc/renovate-config"]
+}

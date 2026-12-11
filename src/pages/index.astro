@@ -1,0 +1,45 @@
+---
+import "../styles/global.css";
+import Counter from "../components/Counter.vue";
+
+const posts = Object.values(import.meta.glob("./blog/*.md", { eager: true })).sort(
+  (a, b) => new Date(b.frontmatter.date) - new Date(a.frontmatter.date)
+);
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Example</title>
+  </head>
+  <body class="bg-white text-gray-900 font-sans antialiased">
+    <main class="max-w-2xl mx-auto px-6 py-12">
+      <h1 class="text-3xl font-bold">Example</h1>
+      <p class="mt-2 text-gray-600">
+        Ribose property-site scaffold — Astro 7 + Vite 8 + Tailwind 4 + Vue,
+        with NewsML-G2 spoke emission.
+      </p>
+
+      <div class="mt-8">
+        <Counter client:load />
+      </div>
+
+      <h2 class="mt-12 text-xl font-semibold">Posts</h2>
+      <ul class="mt-4 space-y-2">
+        {
+          posts.map((post) => (
+            <li>
+              <a class="text-blue-600 hover:underline" href={post.url}>
+                {post.frontmatter.title}
+              </a>
+              <span class="ml-2 text-sm text-gray-500">
+                {new Date(post.frontmatter.date).toISOString().slice(0, 10)}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </main>
+  </body>
+</html>

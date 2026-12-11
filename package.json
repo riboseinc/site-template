@@ -1,0 +1,26 @@
+{
+  "name": "site-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ribose property-site scaffold: Astro 7 + Vite 8 + Tailwind 4 + Vue, with NewsML-G2 spoke emission",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/emit-newsml.mjs",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/vue": "^7.1.7",
+    "@tailwindcss/typography": "^0.5.20",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.14",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "js-yaml": "^5.6.0",
+    "marked": "^18.4.1",
+    "newsmlg2": "^0.3.1"
+  }
+}

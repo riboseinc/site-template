@@ -1,0 +1,8 @@
+# NewsML-G2 spoke emission config (see scripts/emit-newsml.mjs).
+# id/name identify this spoke in the Ribose news wire; base is the production
+# origin; posts are read from contentDir and the feed is written to outDir.
+id: example
+name: Example
+base: https://www.example.org
+contentDir: src/pages/blog
+outDir: dist/news-data
