@@ -1,0 +1,225 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title = "Example", description = "A Ribose property site." } =
+  Astro.props;
+
+const siteName = "Example";
+const githubUrl = "https://github.com/riboseinc/site-template";
+const licenseUrl = "https://creativecommons.org/licenses/by/4.0/";
+const year = new Date().getFullYear();
+const currentPath = Astro.url.pathname;
+
+const navItems = [
+  { href: "/", label: "Home" },
+  { href: "/blog/", label: "News" },
+  { href: "/privacy/", label: "Privacy" },
+  { href: "/terms/", label: "Terms" },
+];
+
+const isActive = (href: string) =>
+  href === "/" ? currentPath === "/" : currentPath.startsWith(href);
+// Astro reports the 404 route as /404/; it has no canonical URL of its own, so
+// emit no canonical rather than pointing at a page that does not exist.
+const canonical =
+  Astro.site && currentPath !== "/404/" && currentPath !== "/404"
+    ? new URL(currentPath, Astro.site).href
+    : undefined;
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · {siteName}</title>
+    {description && <meta name="description" content={description} />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="sitemap" href="/sitemap-index.xml" type="application/xml" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${siteName} news`}
+      href="/rss.xml"
+    />
+    <meta name="generator" content={Astro.generator} />
+    <script is:inline>
+      // Apply the stored theme (or the system preference) before first paint
+      // to avoid a flash of the wrong theme.
+      (() => {
+        try {
+          const stored = localStorage.getItem("theme");
+          const prefersDark = window.matchMedia(
+            "(prefers-color-scheme: dark)",
+          ).matches;
+          document.documentElement.dataset.theme =
+            stored === "light" || stored === "dark"
+              ? stored
+              : prefersDark
+                ? "dark"
+                : "light";
+        } catch {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+  </head>
+  <body
+    class="flex min-h-screen flex-col bg-white text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100"
+  >
+    <a href="#main" class="skip-link">Skip to content</a>
+
+    <header class="border-b border-gray-200 dark:border-gray-800">
+      <div
+        class="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-6 py-4"
+      >
+        <a href="/" class="text-lg font-semibold hover:underline"
+          >{siteName}</a
+        >
+        <button
+          id="nav-toggle"
+          type="button"
+          class="ml-auto rounded border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 md:hidden dark:border-gray-700 dark:hover:bg-gray-800"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="site-nav"
+        >
+          Menu
+        </button>
+        <nav
+          id="site-nav"
+          aria-label="Main"
+          class="hidden w-full flex-col gap-2 md:flex md:w-auto md:flex-row md:items-center md:gap-6"
+        >
+          {
+            navItems.map((item) => (
+              <a
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                class="aria-[current=page]:font-semibold aria-[current=page]:underline hover:underline"
+              >
+                {item.label}
+              </a>
+            ))
+          }
+        </nav>
+        <button
+          id="theme-toggle"
+          type="button"
+          class="ml-auto rounded border border-gray-300 px-2.5 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800"
+          aria-label="Toggle theme (light or dark)"
+          aria-pressed="false"
+          title="Switch theme"
+        >
+          <svg
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+            ></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main" class="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
+      <slot />
+    </main>
+
+    <footer
+      class="border-t border-gray-200 px-6 py-8 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-400"
+    >
+      <div class="mx-auto flex max-w-4xl flex-col gap-2">
+        <p>
+          An open source project of
+          <a
+            class="hover:text-gray-900 hover:underline dark:hover:text-white"
+            href="https://www.ribose.com">Ribose</a
+          >.
+        </p>
+        <p>
+          © {year} Ribose. Site content is licensed under
+          <a
+            class="hover:text-gray-900 hover:underline dark:hover:text-white"
+            href={licenseUrl}
+            rel="license">CC BY 4.0</a
+          >
+          unless a page states otherwise. Software licenses remain those of
+          each project.
+        </p>
+        <p class="flex flex-wrap gap-x-4 gap-y-1">
+          <a
+            class="hover:text-gray-900 hover:underline dark:hover:text-white"
+            href={githubUrl}>GitHub</a
+          >
+          <a
+            class="hover:text-gray-900 hover:underline dark:hover:text-white"
+            href="/privacy/">Privacy</a
+          >
+          <a
+            class="hover:text-gray-900 hover:underline dark:hover:text-white"
+            href="/terms/">Terms</a
+          >
+          <a
+            class="hover:text-gray-900 hover:underline dark:hover:text-white"
+            href="/news-data/newsml.xml">NewsML-G2 feed</a
+          >
+        </p>
+      </div>
+    </footer>
+
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const themeButton = document.getElementById("theme-toggle");
+        const navButton = document.getElementById("nav-toggle");
+        const nav = document.getElementById("site-nav");
+
+        const syncThemeButton = () => {
+          if (!themeButton) return;
+          const dark = root.dataset.theme === "dark";
+          themeButton.setAttribute("aria-pressed", String(dark));
+          themeButton.title = dark
+            ? "Switch to light theme"
+            : "Switch to dark theme";
+        };
+        syncThemeButton();
+
+        themeButton?.addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          root.dataset.theme = next;
+          try {
+            localStorage.setItem("theme", next);
+          } catch {
+            // Storage unavailable (e.g. private mode): theme applies to this
+            // page view only.
+          }
+          syncThemeButton();
+        });
+
+        navButton?.addEventListener("click", () => {
+          const open = navButton.getAttribute("aria-expanded") === "true";
+          navButton.setAttribute("aria-expanded", String(!open));
+          nav?.classList.toggle("hidden", open);
+        });
+      })();
+    </script>
+  </body>
+</html>

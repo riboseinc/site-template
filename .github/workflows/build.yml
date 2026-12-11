@@ -53,6 +53,9 @@ jobs:
             exit 1
           fi
 
+      - name: Site conformance check
+        run: npm run check:conformance
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:
