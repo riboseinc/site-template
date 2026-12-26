@@ -22,9 +22,10 @@ deployed URL.
 | robots | `/robots.txt` |
 | NewsML-G2 feed | `/news-data/newsml.xml` |
 
-### 2. Home page carries the network chrome
+### 2. Home page carries the publisher chrome
 
-Checks run against the markup of `/`:
+Checks run against the markup of `/` (publisher wording is configurable — see
+"Non-network sites" below; the defaults are the Ribose network strings):
 
 - a `<footer>` containing the attribution "An open source project of Ribose";
 - a footer copyright line (©, a year, and "Ribose");
@@ -69,10 +70,37 @@ Useful options:
 | `--origin <url>` | Treat absolute links to this origin as internal (directory mode) |
 | `--max-pages <n>` | Remote crawl request cap (default 200) |
 | `--timeout <ms>` | Per-request timeout in URL mode (default 10000) |
+| `--hub` | Corporate hub mode: skip the attribution check |
+| `--owner <name>` | Publisher the footer must name in its copyright line (default `Ribose`) |
+| `--owner-url <url>` | Footer link required for the publisher; host match, `www.` ignored (default `https://www.ribose.com`) |
+| `--attribution <s>` | Attribution phrase the footer must contain; `""` skips it (default "An open source project of Ribose") |
 | `--json` | Machine-readable report (for audits) |
 
 Exit codes: `0` all checks pass, `1` at least one check failed, `2` usage or
 setup error (e.g. missing build directory).
+
+## Non-network sites
+
+The three publisher checks (attribution phrase, © year + owner, publisher link)
+encode the Ribose network wording by default. A site that is not a Ribose
+network site — a customer, SDO/community or confidential-affiliation site (see
+[riboseinc/site-guidelines, 00-site-categories.md](https://github.com/riboseinc/site-guidelines/blob/main/00-site-categories.md)) — passes its own publisher
+instead, so the same 16 checks stay a hard gate:
+
+```sh
+# signatif.org — a CalConnect standard
+node scripts/site-conformance-check.mjs --owner CalConnect \
+  --owner-url https://www.calconnect.org --attribution "A CalConnect standard"
+
+# sinocrypt.org — its own publisher, no external publisher link
+node scripts/site-conformance-check.mjs --owner SinoCrypt
+```
+
+With a non-default `--owner`, the attribution and publisher-link checks are
+**skipped** unless `--attribution` / `--owner-url` are given explicitly, and
+the copyright check looks for `© <year> <owner>`. Nothing else changes: the
+routes, theme toggle, mobile nav, GitHub link, licence link and internal-link
+checks apply to every site regardless of category.
 
 Example output:
 

@@ -25,9 +25,11 @@
 // Baseline enforced:
 //   1. Required routes serve content: /, /privacy/, /terms/, 404 handling,
 //      sitemap, robots, and the NewsML-G2 feed.
-//   2. Home page carries the network chrome: Ribose attribution, copyright,
-//      ribose.com link, GitHub link, theme toggle, mobile nav, content
-//      license link.
+//   2. Home page carries the publisher chrome: attribution, copyright,
+//      publisher link, GitHub link, theme toggle, mobile nav, content
+//      license link. The wording defaults to the Ribose network strings;
+//      non-network sites pass --owner/--owner-url/--attribution
+//      (riboseinc/site-guidelines 00-site-categories.md).
 //   3. Internal links resolve: every local href in the built HTML maps to a
 //      file (directory mode) or returns a non-error response (URL mode).
 
@@ -92,6 +94,12 @@ Options:
                      directory mode (auto-detected from ../astro.config.mjs)
   --max-pages <n>    Remote crawl request cap (default: 200)
   --timeout <ms>     Per-request timeout in URL mode (default: 10000)
+  --hub              Corporate hub mode (skip the attribution check)
+  --owner <name>     Publisher the footer must name: copyright holder and
+                     link target (default: Ribose, the network wording)
+  --owner-url <url>  Footer link required for a non-Ribose owner (host match)
+  --attribution <s>  Attribution phrase the footer must contain; pass "" to
+                     skip (default: "An open source project of Ribose")
   --json             Emit a machine-readable report
   -h, --help         Show this help`);
 }
@@ -105,6 +113,10 @@ try {
       origin: { type: "string" },
       timeout: { type: "string", default: "10000" },
       "max-pages": { type: "string", default: "200" },
+      hub: { type: "boolean", default: false },
+      owner: { type: "string", default: "Ribose" },
+      "owner-url": { type: "string", default: "" },
+      attribution: { type: "string" },
       json: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -114,6 +126,30 @@ try {
   printUsage();
   process.exit(2);
 }
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const isNetworkOwner = opts.owner === "Ribose";
+const owner = opts.owner;
+const ownerName = new RegExp(`\\b${escapeRegExp(owner)}\\b`, "i");
+const attribution =
+  opts.attribution !== undefined
+    ? opts.attribution
+    : isNetworkOwner
+      ? "An open source project of Ribose"
+      : "";
+const ownerHost = (() => {
+  const raw = opts["owner-url"] || (isNetworkOwner ? "https://www.ribose.com" : "");
+  if (!raw) return "";
+  try {
+    return new URL(raw).hostname.replace(/^www\./, "");
+  } catch {
+    console.error(`site-conformance-check: invalid --owner-url: ${raw}`);
+    process.exit(2);
+  }
+})();
 
 if (opts.help) {
   printUsage();
@@ -194,25 +230,74 @@ function decodeEntities(input) {
   );
 }
 
+function stripTagBlock(html, tagName, replacement) {
+  const openToken = `<${tagName}`;
+  const closeToken = `</${tagName}`;
+  let current = html;
+  for (;;) {
+    const lower = current.toLowerCase();
+    let start = lower.indexOf(openToken);
+    while (start !== -1) {
+      const nextChar = lower[start + openToken.length];
+      if (!nextChar || /[\s/>]/.test(nextChar)) break;
+      start = lower.indexOf(openToken, start + openToken.length);
+    }
+    if (start === -1) break;
+    const closeStart = lower.indexOf(closeToken, start + openToken.length);
+    if (closeStart === -1) {
+      current = current.slice(0, start) + replacement;
+      break;
+    }
+    const closeEnd = current.indexOf(">", closeStart + closeToken.length);
+    if (closeEnd === -1) {
+      current = current.slice(0, start) + replacement;
+      break;
+    }
+    current = current.slice(0, start) + replacement + current.slice(closeEnd + 1);
+  }
+  return current;
+}
+
+function stripComments(html, replacement) {
+  let current = html;
+  for (;;) {
+    const start = current.indexOf("<!--");
+    if (start === -1) break;
+    const end = current.indexOf("-->", start + 4);
+    if (end === -1) {
+      current = current.slice(0, start) + replacement;
+      break;
+    }
+    current = current.slice(0, start) + replacement + current.slice(end + 3);
+  }
+  return current;
+}
+
 function htmlToText(html) {
-  const cleaned = html
-    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<[^>]+>/g, " ");
+  let cleaned = stripTagBlock(html, "script", " ");
+  cleaned = stripTagBlock(cleaned, "style", " ");
+  cleaned = stripComments(cleaned, " ");
+  let prev;
+  do {
+    prev = cleaned;
+    cleaned = cleaned.replace(/<[^>]+>/g, " ");
+  } while (cleaned !== prev);
   return decodeEntities(cleaned).replace(/\s+/g, " ").trim();
 }
 
 function stripNonMarkup(html) {
-  return html
-    .replace(/<script\b[\s\S]*?<\/script>/gi, "")
-    .replace(/<style\b[\s\S]*?<\/style>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
+  let cleaned = stripTagBlock(html, "script", "");
+  cleaned = stripTagBlock(cleaned, "style", "");
+  cleaned = stripComments(cleaned, "");
+  return cleaned;
 }
 
 function extractHrefs(html) {
   const hrefs = [];
-  const pattern = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+  // The leading boundary must be whitespace, not \b: an anchor whose TEXT
+  // is "href=" (a rendered code example) and "xlink:href" in escaped
+  // markup otherwise match as attributes.
+  const pattern = /(?:^|(?<=\s))href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
   for (const match of html.matchAll(pattern)) {
     const raw = match[1] ?? match[2] ?? match[3] ?? "";
     hrefs.push(decodeEntities(raw.trim()));
@@ -225,7 +310,7 @@ function findAnchor(html, pattern) {
   for (const match of html.matchAll(anchorPattern)) {
     const attrs = match[1];
     const hrefMatch = attrs.match(
-      /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
+      /(?:^|(?<=\s))href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
     );
     const href = decodeEntities(
       hrefMatch
@@ -273,49 +358,68 @@ function checkHomeElements(html) {
     pass(GROUP_ELEMENTS, "footer element", "<footer> found on /");
   }
 
-  if (/an open source project of ribose/i.test(footerText)) {
-    pass(
+  const attributionLabel = `footer attribution ("${attribution}")`;
+  if (opts.hub) {
+    skip(GROUP_ELEMENTS, attributionLabel, "corporate hub (--hub)");
+  } else if (!attribution) {
+    skip(
       GROUP_ELEMENTS,
-      'footer Ribose attribution ("An open source project of Ribose")',
+      attributionLabel,
+      `no attribution phrase configured for owner "${owner}"`,
     );
+  } else if (footerText.toLowerCase().includes(attribution.toLowerCase())) {
+    pass(GROUP_ELEMENTS, attributionLabel);
   } else {
     fail(
       GROUP_ELEMENTS,
-      'footer Ribose attribution ("An open source project of Ribose")',
+      attributionLabel,
       footer
         ? `footer text: "${snippet(footerText, 160)}"`
         : "no <footer> to inspect",
     );
   }
 
+  const copyrightLabel = `footer copyright line (© year ${owner})`;
   const hasCopyrightMark = /(?:©|&copy;|copyright)/i.test(footerText);
   const hasYear = /\b(?:19|20)\d{2}\b/.test(footerText);
-  const hasRibose = /\bribose\b/i.test(footerText);
-  if (hasCopyrightMark && hasYear && hasRibose) {
-    pass(GROUP_ELEMENTS, "footer copyright line (© year Ribose)");
+  const hasOwner = ownerName.test(footerText);
+  if (hasCopyrightMark && hasYear && hasOwner) {
+    pass(GROUP_ELEMENTS, copyrightLabel);
   } else {
     const missing = [
       !hasCopyrightMark ? "©/copyright" : null,
       !hasYear ? "year" : null,
-      !hasRibose ? "Ribose" : null,
+      !hasOwner ? owner : null,
     ]
       .filter(Boolean)
       .join(", ");
     fail(
       GROUP_ELEMENTS,
-      "footer copyright line (© year Ribose)",
+      copyrightLabel,
       missing ? `missing: ${missing}` : "footer not found",
     );
   }
 
-  const riboseLink = findAnchor(footer, /(?:^|\.)ribose\.com(?:\/|$)/i);
-  if (riboseLink) {
-    pass(GROUP_ELEMENTS, "footer link to ribose.com", riboseLink.href);
+  const ownerLinkLabel = `footer link to ${ownerHost || "(no owner URL)"}`;
+  const ownerLink = ownerHost
+    ? findAnchor(
+        footer,
+        new RegExp(`(?:^|\\.)${escapeRegExp(ownerHost)}(?:/|$)`, "i"),
+      )
+    : null;
+  if (ownerLink) {
+    pass(GROUP_ELEMENTS, ownerLinkLabel, ownerLink.href);
+  } else if (!ownerHost) {
+    skip(
+      GROUP_ELEMENTS,
+      ownerLinkLabel,
+      `no --owner-url configured for owner "${owner}"`,
+    );
   } else {
     fail(
       GROUP_ELEMENTS,
-      "footer link to ribose.com",
-      footer ? "no anchor to ribose.com in footer" : "no <footer> to inspect",
+      ownerLinkLabel,
+      footer ? `no anchor to ${ownerHost} in footer` : "no <footer> to inspect",
     );
   }
 
@@ -787,6 +891,7 @@ async function crawlRemote(base, homeUrl) {
       }
       if (!/^https?:$/.test(target.protocol)) continue;
       if (target.origin !== base.origin) continue;
+      if (target.pathname.startsWith("/cdn-cgi/")) continue;
       target.search = "";
       target.hash = "";
       if (seen.has(target.href)) continue;
@@ -949,7 +1054,7 @@ function report() {
 }
 
 if (!opts.json) {
-  console.log("Ribose property-site conformance check\n");
+  console.log(`Site conformance check — owner: ${owner}\n`);
 }
 
 if (opts.url) {
