@@ -19,7 +19,9 @@ const n = emitNewsml({
   outDir: cfg.outDir,
   renderBody: (md) => marked.parse(md, { async: false }),
 });
-const errors = validateOutput(cfg.outDir);
+// Validate under the configured GUID namespace (validateOutput defaults to
+// the Ribose one, which rejects a site that set its own guidPrefix).
+const errors = validateOutput(cfg.outDir, { guidPrefix: cfg.guidPrefix });
 if (errors.length) {
   for (const e of errors) console.error(`newsml: ${e}`);
   process.exit(1);
